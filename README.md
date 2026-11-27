@@ -1,28 +1,53 @@
-# Spec-Audit CLI
+# Spec-Audit
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white) ![Algorithm](https://img.shields.io/badge/Engine-BM25Okapi%20%2B%20IDF-0F172A?style=flat) ![Workflow](https://img.shields.io/badge/Methodology-Spec--Driven%20Development-2563EB?style=flat) ![License](https://img.shields.io/badge/License-MIT-10B981?style=flat)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Flet](https://img.shields.io/badge/GUI-Flet%201.x-02569B?logo=flutter&logoColor=white)
+![Engine](https://img.shields.io/badge/Engine-BM25Okapi%20%2B%20IDF-3b82f6)
+![License](https://img.shields.io/badge/License-MIT-22c55e)
 
-Motor CLI determinístico en Python para auditar especificaciones técnicas candidatas contra un repositorio existente de specs y decisiones de arquitectura.
+Motor determinístico en Python para auditar especificaciones técnicas candidatas contra un repositorio existente de specs y decisiones de arquitectura.
 
-Diseñado para flujos **Spec-Driven Development (SDD)**: permite detectar requerimientos duplicados o parcialmente cubiertos **antes de escribir código**, con costo cero de tokens y resultados reproducibles.
+Diseñado para flujos **Spec-Driven Development (SDD)**, permite detectar requerimientos ya cubiertos o parcialmente resueltos antes de escribir código, sin consumir tokens ni depender de LLMs. Incluye un cliente ligero de consola (**CLI**) y una aplicación de escritorio portátil (**GUI en Flet**).
 
 ---
 
 ## El Problema
 
-En proyectos que crecen con documentación técnica y agentes de programación, es común redactar nuevas especificaciones que solapan reglas de negocio o decisiones ya tomadas en otros archivos. Revisar esto manualmente es lento, y delegarlo completamente a un LLM introduce latencia, costo variable y resultados no determinísticos.
+En proyectos con decenas de especificaciones técnicas y registros de decisiones, es común redactar nuevas funcionalidades que solapan criterios ya implementados o acordados en otros documentos. Revisar manualmente el repositorio consume tiempo y deriva en specs redundantes, reglas contradictorias o retrabajo.
 
 ## Cómo Funciona
 
-`spec-audit-cli` combina recuperación léxica clásica con extracción estructural de evidencias:
+`spec-audit` combina recuperación léxica clásica con extracción de señales determinísticas:
 
-1. **Indexación del repositorio:** Recorre las carpetas indicadas (`--repo`), divide cada documento en fragmentos con solape y construye un índice **BM25Okapi** con pesos **IDF**.  
-2. **Descomposición de candidatas:** Extrae criterios de aceptación (`- CA1:`, `- S1:`, listas numeradas o párrafos) ignorando secciones abiertas.  
-3. **Puntaje híbrido determinístico:**  
-   - **60% Cobertura ponderada por IDF** de términos relevantes.  
-   - **40% Cobertura de anclas técnicas** (rutas, identificadores con `_` o `-`, cifras formateadas y literales entre comillas o backticks).  
-   - **Capa semántica opcional (`--use-embeddings`):** Re-ranking ligero con `sentence-transformers` cuando se requiere similitud conceptual.  
-4. **Veredicto automático:** Clasifica cada spec candidata en `YA EXISTE (probable)`, `PARCIAL (revisar)` o `CANDIDATA A CREAR`, generando trazabilidad exacta del archivo y fragmento coincidente.
+1. **Indexación del repositorio:** Recorre las carpetas indicadas (`.md`, `.txt`, `.yaml`, `.yml`), divide cada documento en fragmentos con solape y construye un índice `BM25Okapi` con pesos IDF.
+2. **Descomposición de candidatas:** Extrae criterios de aceptación (`- CA1:`, `- S1:`, listas numeradas o párrafos) ignorando secciones de decisiones abiertas.
+3. **Scoring híbrido determinístico:**
+   * **60 % Cobertura ponderada por IDF** sobre términos relevantes.
+   * **40 % Cobertura de anclas técnicas** (rutas, identificadores con `_` o `/`, cifras formateadas y literales entre comillas o backticks).
+   * **Capa semántica opcional (`--use-embeddings`):** Re-ranking ligero con `sentence-transformers` cuando se requiere similitud conceptual.
+4. **Veredicto automático:** Clasifica cada candidata en `YA EXISTE`, `PARCIAL` o `CANDIDATA A CREAR`, generando un informe detallado en Markdown y un resumen tabular en CSV.
+
+---
+
+## Arquitectura del Monorepo
+
+El proyecto separa estrictamente la lógica de negocio de las interfaces de usuario bajo estándar `src-layout`:
+
+```text
+spec-audit/
+├── .githooks/              # Hook versionado de Conventional Commits
+├── assets/                 # Icono de producto (icon.ico)
+├── scripts/                # Utilitarios de build y generación de assets
+├── src/
+│   └── spec_audit/
+│       ├── core/           # Motor puro (BM25Okapi, anclas, scoring, exportación)
+│       ├── cli/            # Cliente ligero de consola (argparse)
+│       └── gui/            # Aplicación de escritorio (Flet 1.x Material 3)
+├── pyproject.toml
+└── README.md
+```
+
+---
 
 ## Arquitectura y Flujo
 
@@ -31,11 +56,13 @@ graph TD
     %% Definición de Estilos
     classDef highlight fill:#3b82f6,stroke:#3b82f6,color:#fff,font-weight:bold;
 
-    Cand[Specs Candidatas: .md / .txt] --> Items[Extracción de Ítems: CA / Reglas]
-    Repo[Repositorio: Specs y Decisiones] --> Chunks[Fragmentación con Solape: 700 chars]
-    Chunks --> Index[Tokenización + Índice BM25Okapi / IDF]
+    CLI[Cliente CLI: spec-audit] --> Core
+    GUI[Cliente Escritorio: Flet 1.x] --> Core
 
-    subgraph "Motor de Auditoría (Determinístico)"
+    subgraph Core["Motor de Auditoría (src/spec_audit/core)"]
+        Cand[Specs Candidatas: .md / .txt] --> Items[Extracción de Ítems: CA / Reglas]
+        Repo[Repositorio: Specs y Decisiones] --> Chunks[Fragmentación con Solape: 700 chars]
+        Chunks --> Index[Tokenización + Índice BM25Okapi / IDF]
         Items --> Query[Consulta por Ítem]
         Query --> TopK[Recuperación Top-K BM25]
         Index --> TopK
@@ -44,7 +71,7 @@ graph TD
         Anchors --> Score
     end
 
-    subgraph "Capa Semántica y Veredicto"
+    subgraph VerdictLayer["Capa Semántica y Veredicto"]
         Score --> Emb{¿--use-embeddings?}
         Emb -- Sí --> ReRank[Re-ranking: SentenceTransformers]
         Emb -- No --> Verdict[Veredicto Global]
@@ -55,7 +82,7 @@ graph TD
     Verdict --> Partial((PARCIAL 45% - 74%))
     Verdict --> New((CANDIDATA A CREAR < 45%))
 
-    Exists --> Out[Salida: Consola + informe.md + resumen.csv]
+    Exists --> Out[Salida: UI / Consola + informe.md + resumen.csv]
     Partial --> Out
     New --> Out
 
@@ -65,81 +92,95 @@ graph TD
 
 ---
 
-## Instalación
+## Descarga Rápida (Ejecutable Windows)
 
-```sh
-git clone https://github.com/linares-it/spec-audit-cli.git
-cd spec-audit-cli
+Si solo quieres usar la aplicación de escritorio sin instalar Python ni dependencias:
 
-# Con uv (recomendado)
+1. Ve a la sección [**Releases**](https://github.com/linares-it/spec-audit/releases) y descarga `SpecAudit-v0.2.0-windows-x64.zip`.
+2. Descomprime el archivo y ejecuta `SpecAudit.exe`.
+3. Selecciona tu carpeta de specs candidatas, una o más carpetas del repositorio y la carpeta de salida.
+
+---
+
+## Instalación desde Código Fuente
+
+Recomendado usando [`uv`](https://docs.astral.sh/uv/):
+
+```powershell
+git clone [https://github.com/linares-it/spec-audit.git](https://github.com/linares-it/spec-audit.git)
+cd spec-audit
+
+# Crear entorno virtual e instalar motor + CLI + GUI (Flet)
 uv venv
-uv pip install numpy rank-bm25
+uv pip install -e ".[gui]"
 
 # Opcional: soporte semántico con embeddings
-uv pip install sentence-transformers
+uv pip install -e ".[gui,embeddings]"
 ```
+
+*(Opcional para desarrollo local: activa el hook de commits con `git config core.hooksPath .githooks`).*
 
 ---
 
 ## Uso
 
-### Ejecución básica (100% determinística, sin LLM)
+### Interfaz de Escritorio (GUI)
 
-```sh
-python spec_audit.py \
-  --candidates ./examples/candidatas \
-  --repo ./examples/specs ./examples/decisiones \
-  --output ./salida
+```powershell
+.venv\Scripts\spec-audit-gui
 ```
 
-### En Windows PowerShell
+### Ejecución por Consola (CLI — 100 % determinística)
 
+```powershell
+.venv\Scripts\spec-audit `
+  --candidates .\candidatas `
+  --repo .\repo\spec .\repo\docs\decisiones `
+  --output .\salida
 ```
-python spec_audit.py --candidates .\examples\candidatas --repo .\examples\specs .\examples\decisiones --output .\salida
-```
 
-### Con capa semántica opcional
+### Con Capa Semántica Opcional
 
-```sh
-python spec_audit.py \
-  --candidates ./examples/candidatas \
-  --repo ./examples/specs \
-  --use-embeddings \
+```powershell
+.venv\Scripts\spec-audit `
+  --candidates .\candidatas `
+  --repo .\repo\spec `
+  --use-embeddings `
   --emb-weight 0.25
 ```
 
 ### Parámetros CLI
 
 | Argumento | Corto | Default | Descripción |
-| :---- | :---: | :---: | :---- |
-| `--candidates` | `-c` | *Requerido* | Carpeta con las especificaciones candidatas (`.md`, `.txt`, `.yaml`). |
-| `--repo` | `-r` | *Requerido* | Una o más carpetas del repositorio de specs/decisiones a indexar. |
+| :--- | :---: | :---: | :--- |
+| `--candidates` | `-c` | Requerido | Carpeta con las especificaciones candidatas (`.md`, `.txt`, `.yaml`). |
+| `--repo` | `-r` | Requerido | Una o más carpetas del repositorio de specs y decisiones a indexar. |
 | `--output` | `-o` | `./salida` | Carpeta destino para `informe.md` y `resumen.csv`. |
 | `--top-k` | — | `8` | Número de fragmentos BM25 evaluados por cada ítem. |
 | `--chunk-size` | — | `700` | Tamaño de cada fragmento en caracteres (con solape de 150). |
 | `--th-exists` | — | `0.75` | Umbral global para veredicto `YA EXISTE`. |
 | `--th-partial` | — | `0.45` | Umbral global para veredicto `PARCIAL`. |
-| `--th-item` | — | `0.60` | Umbral mínimo para contar un ítem como coincidente. |
+| `--th-item` | — | `0.60` | Umbral mínimo para considerar un ítem como coincidente. |
 | `--use-embeddings` | — | `False` | Activa re-ranking semántico con `sentence-transformers`. |
 
 ---
 
 ## Salidas Generadas
 
-Al finalizar, la herramienta imprime un resumen en consola y genera dos artefactos en `--output`:
+Al finalizar, la herramienta muestra el resumen en pantalla y genera dos archivos en la carpeta de salida:
 
-- **`informe.md`**: Reporte legible con cobertura global, ranking de archivos más similares y citas textuales por cada ítem evaluado.  
-- **`resumen.csv`**: Tabla delimitada por `;` (UTF-8 con BOM, lista para Excel) para análisis cuantitativo o integración en pipelines CI.
+* **`informe.md`:** Reporte legible con cobertura global, ranking de archivos más similares y citas textuales por cada ítem evaluado.
+* **`resumen.csv`:** Tabla delimitada por `;` (UTF-8 con BOM, lista para Excel) para análisis cuantitativo o integración en pipelines.
 
-```
-=== spec-094-validacion-stock.md ===
-Cobertura global: 78.4%  |  ítems 6/8 ≥ 60%  |  YA EXISTE (probable)
-   74.2%   5 ítems  repo/specs/spec-042-kardex-inmutable.md
-   31.0%   1 ítems  repo/decisiones/d08-stock-negativo.md
+```text
+=== 088-nueva-spec-candidata.md ===
+Cobertura global: 96.9%  |  ítems 31/31 >= 60%  |  YA EXISTE (probable)
+  96.9%  31 ítems  repo/spec/088-modulo-existente/spec.md
+  51.9%  16 ítems  repo/spec/090-reporte-relacionado/spec.md
 ```
 
 ---
 
 ## Autor
 
-**Eduardo Linares Peñailillo** · [Portafolio](https://linares-it.github.io/) · [LinkedIn](https://www.linkedin.com/in/linares-it)
+**Eduardo Linares Peñailillo** — [Portafolio](https://linares-it.github.io/) · [GitHub](https://github.com/linares-it)
