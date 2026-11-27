@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spec-audit"
+version = "0.2.0"
+description = "Motor determinístico (BM25Okapi + IDF + anclas) para auditar especificaciones técnicas en flujos SDD."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26.0",
+    "rank-bm25>=0.2.2",
+]
+
+[project.optional-dependencies]
+gui = [
+    "flet>=0.25.0",
+]
+embeddings = [
+    "sentence-transformers>=3.0.0",
+]
+
+[project.scripts]
+spec-audit = "spec_audit.cli.main:main"
+spec-audit-gui = "spec_audit.gui.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spec_audit"]
