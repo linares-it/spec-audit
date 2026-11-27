@@ -26,30 +26,41 @@ En proyectos que crecen con documentación técnica y agentes de programación, 
 
 ## Arquitectura y Flujo
 
-```
-flowchart TD
-    A[Specs Candidatas .md/.txt] --> B[Extracción de Ítems\nCA / Reglas / Párrafos]
-    C[Repositorio de Specs y Decisiones] --> D[Fragmentación con Solape\nChunking 700 chars]
-    D --> E[Tokenización + Índice BM25Okapi\nPesos IDF]
+```mermaid
+graph TD
+    %% Definición de Estilos
+    classDef highlight fill:#3b82f6,stroke:#3b82f6,color:#fff,font-weight:bold;
 
-    B --> F[Consulta por Ítem]
-    F --> G[Top-K Fragmentos BM25]
-    E --> G
+    Cand[Specs Candidatas: .md / .txt] --> Items[Extracción de Ítems: CA / Reglas]
+    Repo[Repositorio: Specs y Decisiones] --> Chunks[Fragmentación con Solape: 700 chars]
+    Chunks --> Index[Tokenización + Índice BM25Okapi / IDF]
 
-    F --> H[Extracción de Anclas\nRutas, IDs, Cifras, Literales]
-    G --> I{Scoring Híbrido\n60% Cobertura IDF + 40% Anclas}
-    H --> I
+    subgraph "Motor de Auditoría (Determinístico)"
+        Items --> Query[Consulta por Ítem]
+        Query --> TopK[Recuperación Top-K BM25]
+        Index --> TopK
+        Query --> Anchors[Extracción de Anclas: Rutas, IDs, Cifras]
+        TopK --> Score{Scoring Híbrido: 60% IDF + 40% Anclas}
+        Anchors --> Score
+    end
 
-    I --> J{¿--use-embeddings?}
-    J -- Sí --> K[Re-ranking Semántico\nSentenceTransformers]
-    J -- No --> L[Veredicto Global]
-    K --> L
+    subgraph "Capa Semántica y Veredicto"
+        Score --> Emb{¿--use-embeddings?}
+        Emb -- Sí --> ReRank[Re-ranking: SentenceTransformers]
+        Emb -- No --> Verdict[Veredicto Global]
+        ReRank --> Verdict
+    end
 
-    L --> M[YA EXISTE >= 75%]
-    L --> N[PARCIAL 45% - 74%]
-    L --> O[CANDIDATA A CREAR < 45%]
+    Verdict --> Exists((YA EXISTE >= 75%))
+    Verdict --> Partial((PARCIAL 45% - 74%))
+    Verdict --> New((CANDIDATA A CREAR < 45%))
 
-    M & N & O --> P[Salida: Consola + informe.md + resumen.csv]
+    Exists --> Out[Salida: Consola + informe.md + resumen.csv]
+    Partial --> Out
+    New --> Out
+
+    %% Resaltado de componentes clave
+    class Index,Score highlight;
 ```
 
 ---
