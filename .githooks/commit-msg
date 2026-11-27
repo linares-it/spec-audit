@@ -1,0 +1,13 @@
+#!/bin/sh
+commit_msg_file="$1"
+commit_msg=$(head -n1 "$commit_msg_file")
+
+pattern="^(feat|fix|chore|docs|refactor|test|style|perf|ci|build)(\([a-z0-9._-]+\))?: .{3,}$"
+
+if ! echo "$commit_msg" | grep -qE "$pattern"; then
+  echo "ERROR: Formato de commit invalido."
+  echo "Esperado: <tipo>: <descripcion>  o  <tipo>(alcance): <descripcion>"
+  echo "Tipos permitidos: feat, fix, chore, docs, refactor, test, style, perf, ci, build"
+  echo "Ejemplo: feat: agregar soporte para embeddings"
+  exit 1
+fi
