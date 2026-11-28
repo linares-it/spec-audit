@@ -107,7 +107,7 @@ Si solo quieres usar la aplicación de escritorio sin instalar Python ni depende
 Recomendado usando [`uv`](https://docs.astral.sh/uv/):
 
 ```powershell
-git clone clone https://github.com/linares-it/spec-audit.git
+git clone https://github.com/linares-it/spec-audit.git
 cd spec-audit
 
 # Crear entorno virtual e instalar motor + CLI + GUI (Flet)
